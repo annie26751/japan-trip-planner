@@ -52,7 +52,7 @@ svg { flex:none; }
 .badge { width:72px; height:72px; border-radius:50%; display:grid; place-items:center; background:var(--blue-soft); color:var(--blue); }
 .num,.pin { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; border:2px solid #fff; background:var(--blue); color:#fff; font:700 14px/20px "Noto Sans KR Variable",sans-serif; }
 .toast { position:fixed; left:50%; bottom:112px; transform:translateX(-50%); z-index:30; background:var(--ink); color:#fff; border-radius:12px; padding:12px 18px; font-size:14px; white-space:nowrap; }
-.only-desktop { display:none; }
+@media (max-width:899.98px) { .only-desktop { display:none !important; } }
 
 /* 내 여행 */
 .home { min-height:100dvh; display:flex; flex-direction:column; }
@@ -176,7 +176,6 @@ textarea { min-height:78px; padding:14px; border:0; border-radius:12px; backgrou
 
 @media (min-width:900px) {
   .only-mobile { display:none !important; }
-  .only-desktop { display:block; }
 
   .home>* { width:100%; max-width:1168px; margin-inline:auto; padding-inline:24px; }
   .home>.site { max-width:none; display:flex; justify-content:space-between; padding:20px max(24px,calc(50% - 560px)); border-bottom:1px solid var(--line); font-size:18px; line-height:26px; }
@@ -205,7 +204,7 @@ textarea { min-height:78px; padding:14px; border:0; border-radius:12px; backgrou
   .trip aside>.bottom { padding:16px 24px 24px; }
   .map-area,.editing .map-area { display:block; height:100dvh; }
   .map-button { top:76px; right:24px; bottom:auto; }
-  .map-button.zoom { top:24px; display:grid; }
+  .map-button.zoom { top:24px; }
   .full { grid-template-columns:1fr; } .full aside { display:none; }
   .full .map-area { position:relative; inset:auto; height:100dvh; z-index:0; }
   .map-top { left:24px; top:24px; }
