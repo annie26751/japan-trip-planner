@@ -1,70 +1,78 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
-import PlaceSearch from "@/components/PlaceSearch";
-import { POPULAR_REGIONS, SAMPLE_STOPS } from "@/lib/popular";
-import { MAX_DAYS, addDays, dayCount, loadTrip, resizeDays, saveTrip, today, type Place, type Trip } from "@/lib/trip";
+import { ChevronRight, Map as MapIcon } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Empty } from "@/components/Panel";
+import { loadTrips } from "@/lib/store";
+import { getLeg } from "@/lib/travel";
+import { dday, formatRange, stopCount, today, type Trip } from "@/lib/trip";
 
-export default function SetupPage() {
-  const router = useRouter();
-  const [saved, setSaved] = useState<Trip | null>(null);
-  const [regions, setRegions] = useState<Place[]>([]);
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [error, setError] = useState("");
+const MapView = dynamic(() => import("@/components/MapView"), { ssr: false });
+
+const summary = (t: Trip) => `${formatRange(t.start, t.end)} · ${stopCount(t)}곳`;
+
+function TripCard({ trip }: { trip: Trip }) {
+  const stops = trip.days.find((d) => d.stops.length)?.stops ?? [];
+  const legs = stops.slice(1).map((to, i) => getLeg(stops[i], to, undefined, trip.prefer));
+  return (
+    <Link className="trip-card" href={`/trip/${trip.id}`}>
+      <MapView still stops={stops} legs={legs} regions={trip.regions} />
+      <div>
+        <span><strong>{trip.name}</strong><span className="sub">{summary(trip)}</span></span>
+        <span className="pill">{dday(trip)}</span>
+      </div>
+    </Link>
+  );
+}
+
+export default function HomePage() {
+  const [trips, setTrips] = useState<Trip[] | null>(null);
+  const [wide, setWide] = useState(false);
 
   useEffect(() => {
-    const trip = loadTrip();
-    setSaved(trip);
-    setRegions(trip?.regions ?? []);
-    setStart(trip?.start ?? addDays(today(), 30));
-    setEnd(trip?.end ?? addDays(today(), 32));
+    setTrips(loadTrips());
+    const query = matchMedia("(min-width: 900px)");
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
   }, []);
 
-  const same = (a: Place, b: Place) => a.lat === b.lat && a.lng === b.lng;
-  const add = (r: Place) => setRegions((all) => (all.some((x) => same(x, r)) ? all : [...all, r]));
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const n = dayCount(start, end);
-    if (!regions.length) return setError("지역을 한 곳 이상 골라 주세요.");
-    if (n < 1) return setError("오는 날을 가는 날과 같거나 그 뒤로 골라 주세요.");
-    if (n > MAX_DAYS) return setError(`일정은 ${MAX_DAYS}일까지 넣을 수 있어요.`);
-    const days = resizeDays(saved?.days ?? [], n);
-    if (!saved && regions[0].name === "도쿄")
-      days[0].stops = SAMPLE_STOPS.map((s) => ({ ...s, id: crypto.randomUUID(), stay: 60 }));
-    saveTrip({ regions, start, end, days });
-    router.push("/plan");
-  }
+  if (!trips) return null;
+  const now = today();
+  const coming = trips.filter((t) => t.end >= now).sort((a, b) => a.start.localeCompare(b.start));
+  const past = trips.filter((t) => t.end < now).sort((a, b) => b.start.localeCompare(a.start));
+  const all = [...coming, ...past];
+  const cards = wide ? all : coming.slice(0, 1);
+  const rows = wide ? [] : all.slice(cards.length);
 
   return (
-    <main className="setup">
-      <form onSubmit={submit}>
-        <h1>일본 여행,<br />어디로 떠나시나요?</h1>
-        <section>
-          {regions.length > 0 && (
-            <div className="chips picked">
-              {regions.map((r) => (
-                <button type="button" key={`${r.lat},${r.lng}`} aria-label={`${r.name} 빼기`}
-                  onClick={() => setRegions(regions.filter((x) => x !== r))}>{r.name} ✕</button>
-              ))}
-            </div>
-          )}
-          <PlaceSearch id="region" label="지역" placeholder="예: 유후인, 나오시마, 다카야마" onPick={add} />
-          <div className="chips">
-            {POPULAR_REGIONS.filter((r) => !regions.some((x) => same(x, r))).map((r) => (
-              <button type="button" key={r.name} onClick={() => add(r)}>{r.name}</button>
-            ))}
-          </div>
-        </section>
-        <div className="dates">
-          <label>가는 날<input type="date" id="start" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-          <label>오는 날<input type="date" id="end" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
-        </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary">일정 만들기</button>
-      </form>
+    <main className="home">
+      <header className="site"><strong>여행 플래너</strong><span>내 여행</span></header>
+      <div className="home-head">
+        <h1>내 여행</h1>
+        {all.length > 0 && <Link className="button only-desktop" href="/new">새 여행 만들기</Link>}
+      </div>
+      {!all.length && (
+        <Empty icon={<MapIcon />} title="아직 만든 여행이 없어요">가고 싶은 지역과 날짜를 고르면<br />바로 일정을 짤 수 있어요.</Empty>
+      )}
+      {cards.length > 0 && !wide && <h2 className="label">다가오는 여행</h2>}
+      <div className="cards">{cards.map((t) => <TripCard key={t.id} trip={t} />)}</div>
+      {rows.length > 0 && (
+        <ul className="rows">
+          {rows.map((t) => (
+            <li key={t.id}>
+              <Link href={`/trip/${t.id}`}>
+                <span><strong>{t.name}</strong><span className="sub">{t.end < now ? `${formatRange(t.start, t.end)} · 다녀온 여행` : summary(t)}</span></span>
+                <ChevronRight />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={`bottom ${all.length ? "only-mobile" : ""}`}><Link className="button" href="/new">새 여행 만들기</Link></div>
     </main>
   );
 }

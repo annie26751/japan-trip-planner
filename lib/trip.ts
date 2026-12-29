@@ -1,33 +1,17 @@
 export type Mode = "walk" | "bus" | "train";
-export type Place = { name: string; area: string; lat: number; lng: number };
-export type Stop = Place & { id: string; stay: number; mode?: Mode };
+export type Place = { name: string; area: string; lat: number; lng: number; kind?: string; address?: string };
+export type Stop = Place & { id: string; stay: number; mode?: Mode; memo?: string };
 export type Day = { startAt: string; stops: Stop[] };
-export type Trip = { regions: Place[]; start: string; end: string; days: Day[] };
+export type Prefer = Mode | "fast";
+export type Trip = {
+  id: string; name: string; regions: Place[]; start: string; end: string; prefer: Prefer; days: Day[];
+};
 export type Walk = { minutes: number; km: number; line: [number, number][] };
 
 export const MODES: Mode[] = ["walk", "bus", "train"];
 export const MODE_NAME: Record<Mode, string> = { walk: "도보", bus: "버스", train: "기차" };
-export const MODE_COLOR: Record<Mode, string> = { walk: "#0b7d69", bus: "#a85f00", train: "#6a45d1" };
+export const MODE_COLOR: Record<Mode, string> = { walk: "#1877b8", bus: "#a85f00", train: "#1e3a8a" };
 export const MAX_DAYS = 30;
-
-const KEY = "japan-trip-planner:v1";
-
-export function loadTrip(): Trip | null {
-  try {
-    const trip = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    return Array.isArray(trip?.days) && trip.days.length && Array.isArray(trip.regions) ? trip : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveTrip(trip: Trip) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(trip));
-  } catch {
-    // 저장 공간을 쓸 수 없어도 화면은 계속 동작한다
-  }
-}
 
 const parse = (date: string) => {
   const [y, m, d] = date.split("-").map(Number);
@@ -51,6 +35,31 @@ export const dayCount = (start: string, end: string) =>
 export function formatDate(date: string) {
   const d = parse(date);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`;
+}
+
+const weekday = (date: string) => "일월화수목금토"[parse(date).getDay()];
+
+/** 2027.1.28 (목) - 1.30 (토) */
+export function formatRange(start: string, end: string, year = true) {
+  const [y1, m1, d1] = start.split("-").map(Number);
+  const [y2, m2, d2] = end.split("-").map(Number);
+  return `${year ? `${y1}.` : ""}${m1}.${d1} (${weekday(start)}) - ${year && y2 !== y1 ? `${y2}.` : ""}${m2}.${d2} (${weekday(end)})`;
+}
+
+export function dday(trip: Pick<Trip, "start" | "end">) {
+  const left = dayCount(today(), trip.start) - 1;
+  if (left > 0) return `D-${left}`;
+  return trip.end < today() ? "다녀옴" : "여행 중";
+}
+
+export const stopCount = (trip: Trip) => trip.days.reduce((n, d) => n + d.stops.length, 0);
+
+export const describe = (p: Place) => [p.kind, p.area].filter(Boolean).join(" · ");
+
+/** 받침에 맞춰 을/를을 붙인다. */
+export function withObject(word: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return `${word}${code >= 0 && code <= 11171 ? (code % 28 ? "을" : "를") : "을(를)"}`;
 }
 
 export const formatMinutes = (m: number) =>
